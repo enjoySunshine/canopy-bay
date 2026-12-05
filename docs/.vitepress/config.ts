@@ -118,6 +118,7 @@ export default defineConfig({
       { link: "/collision", text: "Collision" },
 
       { link: "/world/simulation", text: "Simulation" },
+      { link: "/world/gravity-regions", text: "Gravity Regions" },
       { link: "/rendering", text: "Rendering" },
 
       { link: "/testbed", text: "Testbed" },

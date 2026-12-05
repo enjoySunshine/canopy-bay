@@ -130,7 +130,7 @@ math.isPowerOfTwo = isPowerOfTwo;
 math.mod = mod;
 math.clamp = clamp;
 math.random = random;
-var math_abs$9 = Math.abs;
+var math_abs$a = Math.abs;
 var math_sqrt$5 = Math.sqrt;
 var math_max$8 = Math.max;
 var math_min$8 = Math.min;
@@ -414,7 +414,7 @@ var Vec2 = (
       return Vec22.neo(-v3.x, -v3.y);
     };
     Vec22.abs = function(v3) {
-      return Vec22.neo(math_abs$9(v3.x), math_abs$9(v3.y));
+      return Vec22.neo(math_abs$a(v3.x), math_abs$a(v3.y));
     };
     Vec22.mid = function(v3, w) {
       return Vec22.neo((v3.x + w.x) * 0.5, (v3.y + w.y) * 0.5);
@@ -954,7 +954,7 @@ var Pool = (
     return Pool2;
   })()
 );
-var math_abs$8 = Math.abs;
+var math_abs$9 = Math.abs;
 var math_max$6 = Math.max;
 var TreeNode = (
   /** @class */
@@ -1333,7 +1333,7 @@ var DynamicTree = (
         if (node.height <= 1) {
           continue;
         }
-        var balance = math_abs$8(node.child2.height - node.child1.height);
+        var balance = math_abs$9(node.child2.height - node.child1.height);
         maxBalance = math_max$6(maxBalance, balance);
       }
       this.iteratorPool.release(it);
@@ -1447,7 +1447,7 @@ var DynamicTree = (
         }
         var c2 = node.aabb.getCenter();
         var h = node.aabb.getExtents();
-        var separation = math_abs$8(Vec2.dot(v3, Vec2.sub(p1, c2))) - Vec2.dot(abs_v, h);
+        var separation = math_abs$9(Vec2.dot(v3, Vec2.sub(p1, c2))) - Vec2.dot(abs_v, h);
         if (separation > 0) {
           continue;
         }
@@ -3246,7 +3246,7 @@ var Distance = function(output2, cache2, input2) {
       plusScaleVec2(output2.pointA, rA2, normal$4);
       minusScaleVec2(output2.pointB, rB2, normal$4);
     } else {
-      var p = subVec2(temp$5, output2.pointA, output2.pointB);
+      var p = combine2Vec2(temp$5, 0.5, output2.pointA, 0.5, output2.pointB);
       copyVec2(output2.pointA, p);
       copyVec2(output2.pointB, p);
       output2.distance = 0;
@@ -3750,7 +3750,7 @@ var ShapeCast = function(output2, input2) {
   output2.iterations = iter;
   return true;
 };
-var math_abs$7 = Math.abs;
+var math_abs$8 = Math.abs;
 var math_max$3 = Math.max;
 var TOIInput = (
   /** @class */
@@ -3898,7 +3898,7 @@ var TimeOfImpact = function(output2, input2) {
         ++rootIterCount;
         ++stats.toiRootIters;
         var s3 = separationFunction.evaluate(t);
-        if (math_abs$7(s3 - target) < tolerance) {
+        if (math_abs$8(s3 - target) < tolerance) {
           t2 = t;
           break;
         }
@@ -4085,7 +4085,7 @@ var SeparationFunction = (
 var separationFunction = new SeparationFunction();
 TimeOfImpact.Input = TOIInput;
 TimeOfImpact.Output = TOIOutput;
-var math_abs$6 = Math.abs;
+var math_abs$7 = Math.abs;
 var math_sqrt$3 = Math.sqrt;
 var math_min$5 = Math.min;
 var TimeStep = (
@@ -4116,6 +4116,7 @@ var s_subStep = new TimeStep();
 var c = vec2(0, 0);
 var v = vec2(0, 0);
 var translation = vec2(0, 0);
+var bodyGravity = vec2(0, 0);
 var input = new TOIInput();
 var output = new TOIOutput();
 var backup = new Sweep();
@@ -4281,7 +4282,8 @@ var Solver = (
         copyVec2(body.m_sweep.c0, body.m_sweep.c);
         body.m_sweep.a0 = body.m_sweep.a;
         if (body.isDynamic()) {
-          plusScaleVec2(v, h * body.m_gravityScale, gravity);
+          var bodyGravityVector = world._getStepGravity(body, gravity, bodyGravity);
+          plusScaleVec2(v, h * body.m_gravityScale, bodyGravityVector);
           plusScaleVec2(v, h * body.m_invMass, body.m_force);
           w += h * body.m_invI * body.m_torque;
           scaleVec2(v, 1 / (1 + h * body.m_linearDamping), v);
@@ -4338,7 +4340,7 @@ var Solver = (
         }
         var rotation2 = h * w;
         if (rotation2 * rotation2 > SettingsInternal.maxRotationSquared) {
-          var ratio = SettingsInternal.maxRotation / math_abs$6(rotation2);
+          var ratio = SettingsInternal.maxRotation / math_abs$7(rotation2);
           w *= ratio;
         }
         plusScaleVec2(c, h, v);
@@ -4629,7 +4631,7 @@ var Solver = (
         }
         var rotation2 = h * w;
         if (rotation2 * rotation2 > SettingsInternal.maxRotationSquared) {
-          var ratio = SettingsInternal.maxRotation / math_abs$6(rotation2);
+          var ratio = SettingsInternal.maxRotation / math_abs$7(rotation2);
           w *= ratio;
         }
         plusScaleVec2(c, h, v);
@@ -5917,8 +5919,306 @@ var Contact = (
     return Contact2;
   })()
 );
+var BOUND_BAGS = [
+  "aabb",
+  "bounds",
+  "region",
+  "rect",
+  "rectangle",
+  "box",
+  "area",
+  "zone",
+  "field",
+  "data",
+  "def",
+  "definition",
+  "settings",
+  "options",
+  "config",
+  "params"
+];
+var SCALE_KEYS = [
+  "gravityScale",
+  "scale",
+  "factor",
+  "multiplier",
+  "gravityMultiplier",
+  "gravityFactor",
+  "weightScale",
+  "accelerationScale",
+  "forceScale",
+  "ratio"
+];
+var GRAVITY_KEYS = ["gravity", "gravityVector", "acceleration", "accelerationVector"];
+var BODY_BAGS = ["data", "def", "definition", "settings", "options", "config", "params", "properties"];
+function numberOrUndefined(value) {
+  return typeof value === "number" && !isNaN(value) ? value : void 0;
+}
+function rangeOrUndefined(value) {
+  var _a2, _b, _c, _d, _e, _f;
+  if (Array.isArray(value) && value.length >= 2) {
+    var min = numberOrUndefined(value[0]);
+    var max = numberOrUndefined(value[1]);
+    if (min !== void 0 && max !== void 0) {
+      return [min, max];
+    }
+  }
+  if (value && typeof value === "object") {
+    var min = numberOrUndefined((_c = (_b = (_a2 = value.min) !== null && _a2 !== void 0 ? _a2 : value.lower) !== null && _b !== void 0 ? _b : value.from) !== null && _c !== void 0 ? _c : value.start);
+    var max = numberOrUndefined((_f = (_e = (_d = value.max) !== null && _d !== void 0 ? _d : value.upper) !== null && _e !== void 0 ? _e : value.to) !== null && _f !== void 0 ? _f : value.end);
+    if (min !== void 0 && max !== void 0) {
+      return [min, max];
+    }
+  }
+  return void 0;
+}
+function findBounds(def) {
+  var _a2, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
+  if (!def || typeof def !== "object") {
+    return void 0;
+  }
+  var candidates = [def];
+  for (var _i = 0, BOUND_BAGS_1 = BOUND_BAGS; _i < BOUND_BAGS_1.length; _i++) {
+    var key = BOUND_BAGS_1[_i];
+    if (def[key] && typeof def[key] === "object") {
+      candidates.push(def[key]);
+    }
+  }
+  for (var _o = 0, candidates_1 = candidates; _o < candidates_1.length; _o++) {
+    var candidate = candidates_1[_o];
+    var lower = void 0;
+    var upper = void 0;
+    if (candidate.lowerBound && candidate.upperBound) {
+      lower = candidate.lowerBound;
+      upper = candidate.upperBound;
+    } else if (candidate.min && candidate.max) {
+      lower = candidate.min;
+      upper = candidate.max;
+    } else if (Vec2.isValid(candidate.lower) && Vec2.isValid(candidate.upper)) {
+      lower = candidate.lower;
+      upper = candidate.upper;
+    } else if (Vec2.isValid(candidate.from) && Vec2.isValid(candidate.to)) {
+      lower = candidate.from;
+      upper = candidate.to;
+    } else if (Vec2.isValid(candidate.p1) && Vec2.isValid(candidate.p2)) {
+      var p1 = candidate.p1;
+      var p2 = candidate.p2;
+      lower = { x: Math.min(p1.x, p2.x), y: Math.min(p1.y, p2.y) };
+      upper = { x: Math.max(p1.x, p2.x), y: Math.max(p1.y, p2.y) };
+    } else if (candidate.x && candidate.y) {
+      var x2 = rangeOrUndefined(candidate.x);
+      var y = rangeOrUndefined(candidate.y);
+      if (x2 && y) {
+        lower = { x: x2[0], y: y[0] };
+        upper = { x: x2[1], y: y[1] };
+      }
+    } else if (candidate.center && candidate.halfExtents) {
+      var center2 = candidate.center;
+      var half = candidate.halfExtents;
+      if (Vec2.isValid(center2) && Vec2.isValid(half)) {
+        lower = { x: center2.x - half.x, y: center2.y - half.y };
+        upper = { x: center2.x + half.x, y: center2.y + half.y };
+      }
+    } else if (candidate.center && candidate.halfWidth !== void 0 && candidate.halfHeight !== void 0) {
+      var center2 = candidate.center;
+      var halfWidth = numberOrUndefined(candidate.halfWidth);
+      var halfHeight = numberOrUndefined(candidate.halfHeight);
+      if (Vec2.isValid(center2) && halfWidth !== void 0 && halfHeight !== void 0) {
+        lower = { x: center2.x - halfWidth, y: center2.y - halfHeight };
+        upper = { x: center2.x + halfWidth, y: center2.y + halfHeight };
+      }
+    } else if (candidate.minX !== void 0 || candidate.maxX !== void 0 || candidate.minY !== void 0 || candidate.maxY !== void 0) {
+      var minX = numberOrUndefined((_c = (_b = (_a2 = candidate.minX) !== null && _a2 !== void 0 ? _a2 : candidate.xMin) !== null && _b !== void 0 ? _b : candidate.left) !== null && _c !== void 0 ? _c : candidate.x1);
+      var minY = numberOrUndefined((_f = (_e = (_d = candidate.minY) !== null && _d !== void 0 ? _d : candidate.yMin) !== null && _e !== void 0 ? _e : candidate.bottom) !== null && _f !== void 0 ? _f : candidate.y1);
+      var maxX = numberOrUndefined((_j = (_h = (_g = candidate.maxX) !== null && _g !== void 0 ? _g : candidate.xMax) !== null && _h !== void 0 ? _h : candidate.right) !== null && _j !== void 0 ? _j : candidate.x2);
+      var maxY = numberOrUndefined((_m = (_l = (_k = candidate.maxY) !== null && _k !== void 0 ? _k : candidate.yMax) !== null && _l !== void 0 ? _l : candidate.top) !== null && _m !== void 0 ? _m : candidate.y2);
+      if (minX !== void 0 && minY !== void 0 && maxX !== void 0 && maxY !== void 0) {
+        lower = { x: minX, y: minY };
+        upper = { x: maxX, y: maxY };
+      }
+    } else if (candidate.xmin !== void 0 || candidate.xmax !== void 0 || candidate.ymin !== void 0 || candidate.ymax !== void 0) {
+      var minX = numberOrUndefined(candidate.xmin);
+      var minY = numberOrUndefined(candidate.ymin);
+      var maxX = numberOrUndefined(candidate.xmax);
+      var maxY = numberOrUndefined(candidate.ymax);
+      if (minX !== void 0 && minY !== void 0 && maxX !== void 0 && maxY !== void 0) {
+        lower = { x: minX, y: minY };
+        upper = { x: maxX, y: maxY };
+      }
+    }
+    if (lower && upper) {
+      return { lower, upper };
+    }
+  }
+  return void 0;
+}
+function findGravityScale(def) {
+  if (!def || typeof def !== "object") {
+    return void 0;
+  }
+  for (var _i = 0, SCALE_KEYS_1 = SCALE_KEYS; _i < SCALE_KEYS_1.length; _i++) {
+    var key = SCALE_KEYS_1[_i];
+    if (typeof def[key] === "number") {
+      return def[key];
+    }
+  }
+  for (var _a2 = 0, BODY_BAGS_1 = BODY_BAGS; _a2 < BODY_BAGS_1.length; _a2++) {
+    var bagKey = BODY_BAGS_1[_a2];
+    if (def[bagKey] && typeof def[bagKey] === "object") {
+      for (var _b = 0, SCALE_KEYS_2 = SCALE_KEYS; _b < SCALE_KEYS_2.length; _b++) {
+        var key = SCALE_KEYS_2[_b];
+        if (typeof def[bagKey][key] === "number") {
+          return def[bagKey][key];
+        }
+      }
+    }
+  }
+  return void 0;
+}
+function findGravity(def) {
+  if (!def || typeof def !== "object") {
+    return void 0;
+  }
+  for (var _i = 0, GRAVITY_KEYS_1 = GRAVITY_KEYS; _i < GRAVITY_KEYS_1.length; _i++) {
+    var key = GRAVITY_KEYS_1[_i];
+    if (Vec2.isValid(def[key])) {
+      return def[key];
+    }
+  }
+  for (var _a2 = 0, BODY_BAGS_2 = BODY_BAGS; _a2 < BODY_BAGS_2.length; _a2++) {
+    var bagKey = BODY_BAGS_2[_a2];
+    if (def[bagKey] && typeof def[bagKey] === "object") {
+      for (var _b = 0, GRAVITY_KEYS_2 = GRAVITY_KEYS; _b < GRAVITY_KEYS_2.length; _b++) {
+        var key = GRAVITY_KEYS_2[_b];
+        if (Vec2.isValid(def[bagKey][key])) {
+          return def[bagKey][key];
+        }
+      }
+    }
+  }
+  return void 0;
+}
+var GravityRegion = (
+  /** @class */
+  (function() {
+    function GravityRegion2(def, upperBound, gravityScale) {
+      var _a2;
+      var data = def;
+      if (Vec2.isValid(def) && Vec2.isValid(upperBound)) {
+        data = { lowerBound: def, upperBound, gravityScale };
+      } else if (typeof gravityScale === "number") {
+        data = __assign(__assign({}, def), { gravityScale });
+      }
+      if (!data || typeof data !== "object") {
+        data = {};
+      }
+      var bounds = findBounds(data) || { lower: { x: 0, y: 0 }, upper: { x: 0, y: 0 } };
+      this.m_lowerBound = Vec2.clone(bounds.lower);
+      this.m_upperBound = Vec2.clone(bounds.upper);
+      var scale = findGravityScale(data);
+      this.m_gravityScale = scale === void 0 ? 1 : scale;
+      var gravity = findGravity(data);
+      this.m_gravity = gravity ? Vec2.clone(gravity) : null;
+      this.m_priority = (_a2 = numberOrUndefined(data.priority)) !== null && _a2 !== void 0 ? _a2 : 0;
+      this.m_enabled = data.enabled === void 0 ? true : !!data.enabled;
+    }
+    GravityRegion2.prototype.contains = function(point2) {
+      return point2.x >= this.m_lowerBound.x && point2.x <= this.m_upperBound.x && point2.y >= this.m_lowerBound.y && point2.y <= this.m_upperBound.y;
+    };
+    GravityRegion2.prototype.containsPoint = function(point2) {
+      return this.contains(point2);
+    };
+    GravityRegion2.prototype.getLowerBound = function() {
+      return this.m_lowerBound;
+    };
+    GravityRegion2.prototype.getUpperBound = function() {
+      return this.m_upperBound;
+    };
+    GravityRegion2.prototype.setBounds = function(lowerBound, upperBound) {
+      if (Vec2.isValid(lowerBound)) {
+        this.m_lowerBound.set(lowerBound);
+      }
+      if (Vec2.isValid(upperBound)) {
+        this.m_upperBound.set(upperBound);
+      }
+    };
+    GravityRegion2.prototype.getMin = function() {
+      return this.m_lowerBound;
+    };
+    GravityRegion2.prototype.getMax = function() {
+      return this.m_upperBound;
+    };
+    GravityRegion2.prototype.getGravityScale = function() {
+      return this.m_gravityScale;
+    };
+    GravityRegion2.prototype.setGravityScale = function(scale) {
+      this.m_gravityScale = typeof scale === "number" ? scale : 1;
+    };
+    Object.defineProperty(GravityRegion2.prototype, "gravityScale", {
+      /** Property-style access to {@link GravityRegion.getGravityScale}. */
+      get: function() {
+        return this.m_gravityScale;
+      },
+      set: function(scale) {
+        this.setGravityScale(scale);
+      },
+      enumerable: false,
+      configurable: true
+    });
+    Object.defineProperty(GravityRegion2.prototype, "scale", {
+      /** Property-style access to {@link GravityRegion.getGravityScale}. */
+      get: function() {
+        return this.m_gravityScale;
+      },
+      set: function(scale) {
+        this.setGravityScale(scale);
+      },
+      enumerable: false,
+      configurable: true
+    });
+    GravityRegion2.prototype.getGravity = function() {
+      return this.m_gravity;
+    };
+    GravityRegion2.prototype.setGravity = function(gravity) {
+      this.m_gravity = Vec2.isValid(gravity) ? Vec2.clone(gravity) : null;
+    };
+    GravityRegion2.prototype.getPriority = function() {
+      return this.m_priority;
+    };
+    GravityRegion2.prototype.setPriority = function(priority) {
+      this.m_priority = typeof priority === "number" ? priority : 0;
+    };
+    GravityRegion2.prototype.isEnabled = function() {
+      return this.m_enabled;
+    };
+    GravityRegion2.prototype.setEnabled = function(enabled) {
+      this.m_enabled = !!enabled;
+    };
+    GravityRegion2.prototype._serialize = function() {
+      var data = {
+        lowerBound: this.m_lowerBound,
+        upperBound: this.m_upperBound,
+        gravityScale: this.m_gravityScale,
+        priority: this.m_priority,
+        enabled: this.m_enabled
+      };
+      if (this.m_gravity) {
+        data.gravity = this.m_gravity;
+      }
+      return data;
+    };
+    GravityRegion2._deserialize = function(data) {
+      return new GravityRegion2(data);
+    };
+    return GravityRegion2;
+  })()
+);
 var DEFAULTS$b = {
   gravity: Vec2.zero(),
+  gravityRegions: [],
+  gravityZones: [],
+  gravityAreas: [],
+  gravityFields: [],
   allowSleep: true,
   warmStarting: true,
   continuousPhysics: true,
@@ -5952,6 +6252,16 @@ var World = (
       this.m_stepComplete = true;
       this.m_allowSleep = def.allowSleep;
       this.m_gravity = Vec2.clone(def.gravity);
+      this.m_gravityRegions = [];
+      var regionDefs = def.gravityRegions || [];
+      var zones = def.gravityZones || [];
+      var areas = def.gravityAreas || [];
+      var fields = def.gravityFields || [];
+      var allRegionDefs = [].concat(regionDefs, zones, areas, fields);
+      for (var i = 0; i < allRegionDefs.length; i++) {
+        var region = allRegionDefs[i];
+        this.m_gravityRegions.push(region instanceof GravityRegion ? region : new GravityRegion(region));
+      }
       this.m_clearForces = true;
       this.m_newFixture = false;
       this.m_locked = false;
@@ -5977,6 +6287,7 @@ var World = (
       }
       return {
         gravity: this.m_gravity,
+        gravityRegions: this.m_gravityRegions,
         bodies,
         joints
       };
@@ -5986,6 +6297,11 @@ var World = (
         return new World2();
       }
       var world = new World2(data.gravity);
+      if (data.gravityRegions) {
+        for (var i = 0; i < data.gravityRegions.length; i++) {
+          world.m_gravityRegions.push(new GravityRegion(data.gravityRegions[i]));
+        }
+      }
       if (data.bodies) {
         for (var i = data.bodies.length - 1; i >= 0; i -= 1) {
           world._addBody(restore(Body, data.bodies[i], world));
@@ -6021,6 +6337,62 @@ var World = (
     };
     World2.prototype.getGravity = function() {
       return this.m_gravity;
+    };
+    World2.prototype.createGravityRegion = function(arg1, arg2, arg3) {
+      var region = arg1 instanceof GravityRegion ? arg1 : Vec2.isValid(arg1) && Vec2.isValid(arg2) ? new GravityRegion(arg1, arg2, arg3) : new GravityRegion(arg1 || {});
+      this.m_gravityRegions.push(region);
+      return region;
+    };
+    World2.prototype.destroyGravityRegion = function(region) {
+      var index = this.m_gravityRegions.indexOf(region);
+      if (index < 0) {
+        return false;
+      }
+      this.m_gravityRegions.splice(index, 1);
+      return true;
+    };
+    World2.prototype.getGravityRegions = function() {
+      return this.m_gravityRegions;
+    };
+    World2.prototype.createGravityZone = function(def) {
+      return this.createGravityRegion(def);
+    };
+    World2.prototype.addGravityRegion = function(def) {
+      return this.createGravityRegion(def);
+    };
+    World2.prototype.removeGravityRegion = function(region) {
+      return this.destroyGravityRegion(region);
+    };
+    World2.prototype.destroyGravityZone = function(region) {
+      return this.destroyGravityRegion(region);
+    };
+    World2.prototype.getGravityZones = function() {
+      return this.getGravityRegions();
+    };
+    World2.prototype._getStepGravity = function(body, worldGravity, out) {
+      var c2 = body.m_sweep.c;
+      var chosen = null;
+      var regions = this.m_gravityRegions;
+      for (var i = 0; i < regions.length; i++) {
+        var region = regions[i];
+        if (!region.m_enabled || !region.contains(c2)) {
+          continue;
+        }
+        if (chosen === null || region.m_priority > chosen.m_priority) {
+          chosen = region;
+        }
+      }
+      if (chosen === null) {
+        return worldGravity;
+      }
+      if (chosen.m_gravity) {
+        out.x = chosen.m_gravity.x * chosen.m_gravityScale;
+        out.y = chosen.m_gravity.y * chosen.m_gravityScale;
+      } else {
+        out.x = worldGravity.x * chosen.m_gravityScale;
+        out.y = worldGravity.y * chosen.m_gravityScale;
+      }
+      return out;
     };
     World2.prototype.isLocked = function() {
       return this.m_locked;
@@ -6989,6 +7361,7 @@ var ChainShape = (
 );
 var math_max$1 = Math.max;
 var math_min$3 = Math.min;
+var math_abs$6 = Math.abs;
 var temp$1 = vec2(0, 0);
 var e$1 = vec2(0, 0);
 var e1$1 = vec2(0, 0);
@@ -7106,10 +7479,11 @@ var PolygonShape = (
           var r = Vec2.sub(ps[ie2], ps[hull[m]]);
           var v3 = Vec2.sub(ps[j], ps[hull[m]]);
           var c2 = Vec2.crossVec2Vec2(r, v3);
-          if (c2 < 0) {
+          var tolerance = EPSILON * r.length() * v3.length();
+          if (c2 < -tolerance) {
             ie2 = j;
           }
-          if (c2 === 0 && v3.lengthSquared() > r.lengthSquared()) {
+          if (math_abs$6(c2) <= tolerance && v3.lengthSquared() > r.lengthSquared()) {
             ie2 = j;
           }
         }
@@ -11757,6 +12131,10 @@ const planck = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProper
   FixtureProxy,
   FrictionJoint,
   GearJoint,
+  GravityArea: GravityRegion,
+  GravityField: GravityRegion,
+  GravityRegion,
+  GravityZone: GravityRegion,
   Joint,
   JointEdge,
   Manifold,
@@ -11849,6 +12227,10 @@ export {
   FixtureProxy,
   FrictionJoint,
   GearJoint,
+  GravityRegion as GravityArea,
+  GravityRegion as GravityField,
+  GravityRegion,
+  GravityRegion as GravityZone,
   Joint,
   JointEdge,
   Manifold,

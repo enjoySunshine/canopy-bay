@@ -17,6 +17,7 @@ import { Contact } from "./Contact";
 import { AABBValue, RayCastInput, RayCastOutput } from "../collision/AABB";
 import { Fixture, FixtureProxy } from "./Fixture";
 import { Manifold } from "../collision/Manifold";
+import { GravityRegion, GravityRegionDef } from "./GravityRegion";
 
 /** @internal */ const _ASSERT = typeof ASSERT === "undefined" ? false : ASSERT;
 /** @internal */ const _CONSTRUCTOR_FACTORY = typeof CONSTRUCTOR_FACTORY === "undefined" ? false : CONSTRUCTOR_FACTORY;
@@ -24,6 +25,21 @@ import { Manifold } from "../collision/Manifold";
 export interface WorldDef {
   /** [default: { x : 0, y : 0}] */
   gravity?: Vec2Value;
+
+  /**
+   * Rectangular patches that override the gravity of bodies whose center is
+   * inside them at the start of a step; see {@link GravityRegion}.
+   */
+  gravityRegions?: (GravityRegionDef | GravityRegion)[];
+
+  /** Alias for `gravityRegions`. */
+  gravityZones?: (GravityRegionDef | GravityRegion)[];
+
+  /** Alias for `gravityRegions`. */
+  gravityAreas?: (GravityRegionDef | GravityRegion)[];
+
+  /** Alias for `gravityRegions`. */
+  gravityFields?: (GravityRegionDef | GravityRegion)[];
 
   /** [default: true] */
   allowSleep?: boolean;
@@ -49,6 +65,10 @@ export interface WorldDef {
 
 /** @internal */ const DEFAULTS: WorldDef = {
   gravity: Vec2.zero(),
+  gravityRegions: [],
+  gravityZones: [],
+  gravityAreas: [],
+  gravityFields: [],
   allowSleep: true,
   warmStarting: true,
   continuousPhysics: true,
@@ -115,6 +135,7 @@ export class World {
   /** @internal */ m_stepComplete: boolean;
   /** @internal */ m_allowSleep: boolean;
   /** @internal */ m_gravity: Vec2;
+  /** @internal */ m_gravityRegions: GravityRegion[];
   /** @internal */ m_clearForces: boolean;
   /** @internal */ m_newFixture: boolean;
   /** @internal */ m_locked: boolean;
@@ -168,6 +189,16 @@ export class World {
 
     this.m_allowSleep = def.allowSleep;
     this.m_gravity = Vec2.clone(def.gravity);
+    this.m_gravityRegions = [];
+    const regionDefs = def.gravityRegions || [];
+    const zones = def.gravityZones || [];
+    const areas = def.gravityAreas || [];
+    const fields = def.gravityFields || [];
+    const allRegionDefs = ([] as (GravityRegionDef | GravityRegion)[]).concat(regionDefs, zones, areas, fields);
+    for (let i = 0; i < allRegionDefs.length; i++) {
+      const region = allRegionDefs[i];
+      this.m_gravityRegions.push(region instanceof GravityRegion ? region : new GravityRegion(region));
+    }
 
     this.m_clearForces = true;
     this.m_newFixture = false;
@@ -205,6 +236,7 @@ export class World {
 
     return {
       gravity: this.m_gravity,
+      gravityRegions: this.m_gravityRegions,
       bodies,
       joints,
     };
@@ -217,6 +249,14 @@ export class World {
     }
 
     const world = new World(data.gravity);
+
+    if (data.gravityRegions) {
+      for (let i = 0; i < data.gravityRegions.length; i++) {
+        // Regions are plain data, not reference objects: keep them as data
+        // when the field sheet is serialized again.
+        world.m_gravityRegions.push(new GravityRegion(data.gravityRegions[i]));
+      }
+    }
 
     if (data.bodies) {
       for (let i = data.bodies.length - 1; i >= 0; i -= 1) {
@@ -294,6 +334,114 @@ export class World {
    */
   getGravity(): Vec2 {
     return this.m_gravity;
+  }
+
+  /**
+   * Create a rectangular gravity region. Bodies whose center is inside the
+   * region at the start of a step use its gravity for that step instead of
+   * the world's gravity.
+   *
+   * `world.createGravityRegion({ lowerBound: { x, y }, upperBound: { x, y },
+   * gravityScale: 0 })` makes a canopy; a `gravityScale` of `2` makes a ramp
+   * that falls twice as fast. The bounds are inclusive.
+   */
+  createGravityRegion(def: GravityRegionDef): GravityRegion;
+  createGravityRegion(lowerBound: Vec2Value, upperBound: Vec2Value, gravityScale?: number): GravityRegion;
+  createGravityRegion(arg1?: GravityRegionDef | Vec2Value, arg2?: Vec2Value, arg3?: number): GravityRegion {
+    const region =
+      arg1 instanceof GravityRegion
+        ? arg1
+        : Vec2.isValid(arg1) && Vec2.isValid(arg2)
+          ? new GravityRegion(arg1 as Vec2Value, arg2, arg3)
+          : new GravityRegion((arg1 as GravityRegionDef) || {});
+    this.m_gravityRegions.push(region);
+    return region;
+  }
+
+  /**
+   * Remove a gravity region from the world.
+   */
+  destroyGravityRegion(region: GravityRegion): boolean {
+    const index = this.m_gravityRegions.indexOf(region);
+    if (index < 0) {
+      return false;
+    }
+    this.m_gravityRegions.splice(index, 1);
+    return true;
+  }
+
+  /**
+   * Get the list of gravity regions, in the order they were added. Later
+   * regions win when several cover the same point and share a priority.
+   */
+  getGravityRegions(): GravityRegion[] {
+    return this.m_gravityRegions;
+  }
+
+  /** Alias for {@link World.createGravityRegion}; see also {@link GravityRegion}. */
+  createGravityZone(def: GravityRegionDef): GravityRegion {
+    return this.createGravityRegion(def);
+  }
+
+  /**
+   * Alias for {@link World.createGravityRegion}; see also {@link GravityRegion}.
+   */
+  addGravityRegion(def: GravityRegionDef): GravityRegion {
+    return this.createGravityRegion(def);
+  }
+
+  /**
+   * Alias for {@link World.destroyGravityRegion}; see also {@link GravityRegion}.
+   */
+  removeGravityRegion(region: GravityRegion): boolean {
+    return this.destroyGravityRegion(region);
+  }
+
+  /** Alias for {@link World.destroyGravityRegion}; see also {@link GravityRegion}. */
+  destroyGravityZone(region: GravityRegion): boolean {
+    return this.destroyGravityRegion(region);
+  }
+
+  /**
+   * Alias for {@link World.getGravityRegions}; see also {@link GravityRegion}.
+   */
+  getGravityZones(): GravityRegion[] {
+    return this.getGravityRegions();
+  }
+
+  /**
+   * @internal
+   * The gravity a body feels for the current step: the highest-priority
+   * enabled region whose bounds contain the body's center at the start of the
+   * step, or the world gravity when no region covers it. The body's own
+   * gravity scale is applied by the solver on top of this value.
+   */
+  _getStepGravity(body: Body, worldGravity: Vec2, out: Vec2Value): Vec2Value {
+    const c = body.m_sweep.c;
+    let chosen: GravityRegion | null = null;
+    const regions = this.m_gravityRegions;
+    for (let i = 0; i < regions.length; i++) {
+      const region = regions[i];
+      if (!region.m_enabled || !region.contains(c)) {
+        continue;
+      }
+      if (chosen === null || region.m_priority > chosen.m_priority) {
+        chosen = region;
+      }
+    }
+
+    if (chosen === null) {
+      return worldGravity;
+    }
+
+    if (chosen.m_gravity) {
+      out.x = chosen.m_gravity.x * chosen.m_gravityScale;
+      out.y = chosen.m_gravity.y * chosen.m_gravityScale;
+    } else {
+      out.x = worldGravity.x * chosen.m_gravityScale;
+      out.y = worldGravity.y * chosen.m_gravityScale;
+    }
+    return out;
   }
 
   /**

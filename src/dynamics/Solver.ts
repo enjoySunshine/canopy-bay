@@ -53,6 +53,7 @@ export class TimeStep {
 /** @internal */ const c = matrix.vec2(0, 0);
 /** @internal */ const v = matrix.vec2(0, 0);
 /** @internal */ const translation = matrix.vec2(0, 0);
+/** @internal */ const bodyGravity = matrix.vec2(0, 0);
 /** @internal */ const input = new TOIInput();
 /** @internal */ const output = new TOIOutput();
 /** @internal */ const backup = new Sweep();
@@ -301,8 +302,10 @@ export class Solver {
       body.m_sweep.a0 = body.m_sweep.a;
 
       if (body.isDynamic()) {
-        // Integrate velocities.
-        matrix.plusScaleVec2(v, h * body.m_gravityScale, gravity);
+        // Integrate velocities. The region a body's center is in at the start
+        // of this step decides the gravity it feels for the whole step.
+        const bodyGravityVector = world._getStepGravity(body, gravity, bodyGravity);
+        matrix.plusScaleVec2(v, h * body.m_gravityScale, bodyGravityVector);
         matrix.plusScaleVec2(v, h * body.m_invMass, body.m_force);
         w += h * body.m_invI * body.m_torque;
         /**

@@ -20,6 +20,7 @@ export * from "./dynamics/Body";
 export * from "./dynamics/Contact";
 export * from "./dynamics/Joint";
 export * from "./dynamics/World";
+export * from "./dynamics/GravityRegion";
 export * from "./dynamics/Solver";
 
 export * from "./collision/shape/CircleShape";
